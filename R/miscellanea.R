@@ -199,10 +199,10 @@ Scaling = function(x, scaling, blocks = NULL) {
       X = block_list[[bl]]
       if (scaling == "softBlock") {
         X = X / (ncol(X)^0.25)
-        escalo[colnames(X)] = escalo[colnames(X)]/ (ncol(X)^0.25)
+        escalo[colnames(X)] = escalo[colnames(X)]* (ncol(X)^0.25)
       } else {
         X = X / (ncol(X)^0.5)
-        escalo[colnames(X)] = escalo[colnames(X)]/ (ncol(X)^0.5)
+        escalo[colnames(X)] = escalo[colnames(X)]* (ncol(X)^0.5)
       }
       x[,colnames(X)] = X
     }
