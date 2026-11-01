@@ -801,7 +801,7 @@ pls = function(x, y,
                 "validation" = as.data.frame(res_val),
                 "cv_results" = res_cross,
                 "PreproSummary" = desSummary,
-                "input" = list("scalingType" = scaling,"scalingTypeY" = scalingY, "X" = X2, "Y" = Y2 , 'algo' = algo, "alpha" = alpha,
+                "input" = list("scalingType" = scaling,"scalingTypeY" = scalingY, "X" = X2, "Y" = Y2, 'algo' = algo, "alpha" = alpha,
                                "cvFolds" = cvFolds, "rep" = rep, "perm" = perm, "blocks" = blocks, "parallel" = parallel, "model" = 'pls')))
   }
 

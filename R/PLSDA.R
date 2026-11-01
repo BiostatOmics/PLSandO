@@ -110,8 +110,8 @@ plsda = function(x, y,
         sample(i,ntrain_group)
       } )
       rowtrain = unlist(train_indices)
-      xTest = x[-rowtrain, ,drop=FALSE]
-      x = x[rowtrain,, drop=FALSE]
+      xTest = setNames(lapply(b_names, function(y) x[[y]][-rowtrain, ,drop=FALSE]), b_names)
+      x = setNames(lapply(b_names, function(y) x[[y]][rowtrain, ,drop=FALSE]), b_names)
       yTest = y[-rowtrain,, drop=FALSE ]
       y = y[rowtrain,,drop=FALSE]
       YTest = Y[-rowtrain,,drop=FALSE]
@@ -460,8 +460,8 @@ plsda = function(x, y,
                 "validation" = as.data.frame(res_val),
                 "cv_results" = res_cross,
                 "PreproSummary" = desSummary,
-                "input" = list("scalingType" = scaling,"scalingTypeY" = scalingY, "X" = X, "Y" = Y,
-                               'algo' = algo, "alpha" = alpha, "perm" = perm, "blocks" = NULL, "model" = 'plsda')))
+                "input" = list("scalingType" = scaling,"scalingTypeY" = scalingY, "X" = X2, "Y" = Y2, "y" = Y, 'algo' = algo, "alpha" = alpha,
+                               "cvFolds" = cvFolds, "rep" = rep, "perm" = perm, "blocks" = NULL, "parallel" = parallel, "model" = 'plsda')))
 
     ## ACABA EL MBPLSDA
 
@@ -829,8 +829,8 @@ plsda = function(x, y,
                 "validation" = as.data.frame(res_val),
                 "cv_results" = res_cross,
                 "PreproSummary" = desSummary,
-                "input" = list("scalingType" = scaling,"scalingTypeY" = scalingY, "X" = X, "Y" = Y,
-                               'algo' = algo, "alpha" = alpha, "perm" = perm, "blocks" = blocks, "model" ='plsda')))
+                "input" = list("scalingType" = scaling,"scalingTypeY" = scalingY, "X" = X2, "Y" = Y2, "y" = Y, 'algo' = algo, "alpha" = alpha,
+                               "cvFolds" = cvFolds, "rep" = rep, "perm" = perm, "blocks" = blocks, "parallel" = parallel, "model" ='plsda')))
 
   }
 }
