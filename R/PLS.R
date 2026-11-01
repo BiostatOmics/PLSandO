@@ -232,14 +232,13 @@ pls = function(x, y,
     ## Modelo PLS
 
     mypls = nipals_mbpls(x,y,ncomp = ncomp)
-    block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:ncomp, drop = FALSE], c(1,2), sum))
 
-    blockJack = setNames(lapply(seq_along(b_names), function(b) p.jack(block_coef[[b]], block_coef_cv[[b]], ncomp, alpha) ), b_names)
+    blockJack = setNames(lapply(seq_along(b_names), function(b) p.jack(mypls$block_coefficients[[b]], block_coef_cv[[b]], ncomp, alpha) ), b_names)
 
     if(ncol(y)==1){
 
       block_tables = lapply(b_names, function(b) {
-        coef_mat = data.frame( "coefficient" = block_coef[[b]],
+        coef_mat = data.frame( "coefficient" = mypls$block_coefficients[[b]],
                                "pValJK" = blockJack[[b]]$pval,
                                "LCI_JK" = blockJack[[b]]$LCI_coef,
                                "UCI_JK" = blockJack[[b]]$UCI_coef,
@@ -252,7 +251,7 @@ pls = function(x, y,
 
       block_tables = lapply(b_names, function(b) {
 
-        melted = reshape2::melt(block_coef[[b]], varnames = c("variable", "response"), value.name = "coefficient")
+        melted = reshape2::melt(mypls$block_coefficients[[b]], varnames = c("variable", "response"), value.name = "coefficient")
         data.frame(
           variable   = melted$variable,
           response   = melted$response,
@@ -274,14 +273,14 @@ pls = function(x, y,
       })
     }
 
-    ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
+    ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%mypls$block_coefficients[[b]]))
     SCEY = sum(colSums(ypred**2))
 
     p = sum(sapply(x, ncol))
     W = matrix(0,p,ncomp)
     for(j in 1:ncomp){
       temp = unlist(lapply(seq_along(b_names), function(b){
-        temp = mypls$block_weight[[b]][,j]*mypls$weights[b,j]
+        temp = mypls$block_weight[[b]][,j]*mypls$weights[b,j]/ sqrt(ncol(x[[b]]))
         names(temp) = paste(b_names[b], names(temp), sep = "_")
         temp} ))
 
@@ -302,8 +301,7 @@ pls = function(x, y,
         SCT = sum(unlist(lapply(b_names, function(b) colSums(x[[b]]**2))))
         R2[i] = 1- (SCR/SCT)
         #R2Y
-        block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:i, drop = FALSE], c(1,2), sum))
-        ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
+        ypred = tcrossprod(mypls$super_scores[, 1:i, drop = FALSE], mypls$loadingsY[, 1:i, drop = FALSE])
 
         SCRY = sum(colSums((ypred-y)**2))
         SCTY = sum(colSums(y**2))
@@ -338,6 +336,7 @@ pls = function(x, y,
       yTest = sweep(yTest, 2, escaladoY, FUN = "/")
 
       R2test = R2Ytest = numeric(ncomp)
+      super_scoresTest = matrix(0, nrow = nrow(xTest[[1]]), ncol = ncomp)
 
       for (i in 1:ncomp) {
 
@@ -347,8 +346,7 @@ pls = function(x, y,
         SCT = sum(unlist(lapply(b_names, function(b) colSums(x[[b]]**2))))
         R2[i] = 1- (SCR/SCT)
         #R2Y
-        block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:i, drop = FALSE], c(1,2), sum))
-        ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
+        ypred = tcrossprod(mypls$super_scores[, 1:i, drop = FALSE], mypls$loadingsY[, 1:i, drop = FALSE])
 
         SCRY = sum(colSums((ypred-y)**2))
         SCTY = sum(colSums(y**2))
@@ -361,6 +359,7 @@ pls = function(x, y,
           super_scores = T_scores %*% mypls$weights[,1,drop=FALSE] / drop(crossprod(mypls$weights[,1,drop=FALSE]))
           xpredT = setNames(lapply(b_names, function(b) tcrossprod(super_scores, mypls$block_loadings[[b]][,1,drop=FALSE])),b_names)
           xpredTest = xpredT
+          super_scoresTest[, 1] = super_scores
         } else{
           X_def = setNames(lapply(b_names, function(b) xTest[[b]] - xpredT[[b]]), b_names)
           t_b = setNames(lapply(b_names, function(b) (X_def[[b]]%*%mypls$block_weight[[b]][,i,drop=FALSE])/sqrt(ncol(xTest[[b]])) ), b_names)
@@ -368,13 +367,15 @@ pls = function(x, y,
           super_scores = T_scores %*% mypls$weights[,i,drop=FALSE] / drop(crossprod(mypls$weights[,i,drop=FALSE]))
           xpredT = setNames(lapply(b_names, function(b) tcrossprod(super_scores, mypls$block_loadings[[b]][,i,drop=FALSE])),b_names)
           xpredTest = setNames(lapply(b_names, function(b) xpredTest[[b]] + xpredT[[b]] ),b_names)
+          super_scoresTest[, i] = super_scores
         }
 
         SCR = sum(unlist(lapply(b_names, function(b) colSums((xpredTest[[b]]-xTest[[b]])**2))))
         SCT = sum(unlist(lapply(b_names, function(b) colSums(xTest[[b]]**2))))
         R2test[i] = 1- (SCR/SCT)
         #R2Ytest
-        ypred = do.call('+',lapply(b_names, function(b) as.matrix(xTest[[b]])%*%block_coef[[b]]))
+        ypred = tcrossprod(super_scoresTest[, 1:i, drop = FALSE] , mypls$loadingsY[, 1:i, drop = FALSE])
+
         SCRY = sum(colSums((ypred-yTest)**2))
         SCTY = sum(colSums(yTest**2))
         R2Ytest[i] = 1- (SCRY/SCTY)
@@ -930,7 +931,7 @@ plsPlot = function(x,
       iter = length(mean_r2_per_component) + 1
       rcross = list()
       while(iter< comp + 1){
-        res_cross = pls_cross(X = x$input$X,Y = x$input$Y,scaling = x$input$scalingType, blocks = x$input$blocks, scalingY = x$input$scalingTypeY, ncomp = iter, folds = x$input$cvFolds, rep = x$input$rep, algo = x$input$algo, parallel = parallel)
+        res_cross = pls_cross(X = x$input$X,Y = x$input$Y,scaling = x$input$scalingType, blocks = x$input$blocks, scalingY = x$input$scalingTypeY, ncomp = iter, folds = x$input$cvFolds, rep = x$input$rep, algo = x$input$algo, parallel = x$input$parallel)
         rcross[[iter]] = res_cross
         iter = iter + 1
       }

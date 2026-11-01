@@ -500,8 +500,6 @@ nipals_mbpls = function(X, Y, ncomp = NULL ){
   loadingsY = matrix(0, nrow = ncol(Y), ncol = ncomp )
   weights = matrix(0, nrow = length(b_names), ncol = ncomp )
 
-  block_coef = setNames(lapply(seq_along(X), function(b) array(0, dim = c(ncol(X[[b]]), ncol(Y), ncomp))),b_names)
-
   tr = setNames(lapply(b_names, function(x) sum(diag(t(X[[x]])%*%X[[x]]))),b_names)
 
   for (i in 1:ncomp) {
@@ -567,13 +565,6 @@ nipals_mbpls = function(X, Y, ncomp = NULL ){
     scoresY[,i] = u_new
     weights[,i] = w_new
 
-    T_composite = do.call('+',lapply(seq_along(b_names), function(x) w_new[x]*block_t[[x]]))
-    coef = crossprod(T_composite, u_new)/drop(crossprod(T_composite))
-    for (b in 1:length(b_names)) {
-      for (r in 1:ncol(Y)){
-        block_coef[[b]][,r,i] = tcrossprod(block_w[[b]], (w_new[b] %*% coef %*% c_new[r,]))
-      }
-    }
   }
 
   #Change the colnames and save the rownames
@@ -595,20 +586,29 @@ nipals_mbpls = function(X, Y, ncomp = NULL ){
     return(block_weight[[x]])
   }), b_names)
 
-  block_coef = setNames(lapply(names(block_coef), function(x) {
-    rownames(block_coef[[x]]) = colnames(X[[x]])
-    colnames(block_coef[[x]]) = colnames(Y)
-    return(block_coef[[x]])
-  }), b_names)
-
   colnames(weights) = colnames(super_scores) = paste0("p", 1:ncomp)
   rownames(weights) = b_names
   rownames(super_scores) = rownames(X[[1]])
 
-  rownames(weights) = names(X)
   rownames(loadingsY) = colnames(Y)
   rownames(scoresY) = rownames(X)
   colnames(scoresY)= colnames(loadingsY) = paste0('p',1:ncomp)
+
+  W_weights = do.call(rbind, lapply(b_names, function(b) {
+    sweep(block_weight[[b]], 2, weights[b, ] / sqrt(ncol(X[[b]])), "*")
+  }))
+  P_loadings = do.call(rbind, block_loadings)
+  Coef = W_weights %*% solve(crossprod(P_loadings, W_weights)) %*% t(loadingsY)
+
+  ncols = sapply(X, ncol)
+  end_idx = cumsum(ncols)
+  start_idx = end_idx - ncols + 1
+
+  block_coef = setNames(lapply(seq_along(b_names), function(i) {
+    res = Coef[start_idx[i]:end_idx[i], , drop = FALSE]
+    rownames(res) = colnames(X[[i]])
+    return(res)
+  }), b_names)
 
   return(list(block_scores=block_scores, block_loadings = block_loadings, block_weight = block_weight, block_coefficients = block_coef, super_scores = super_scores, weights = weights, scoresY = scoresY, loadingsY = loadingsY, explvarB = explvarB))
 
@@ -767,9 +767,8 @@ crossVal_mb = function(iter, X, Y, ncomp, k = 5, scaling, blocks, scalingY, seed
 
     mypls = nipals_mbpls(X = Xfold, Y = Yfold, ncomp = ncomp)
 
-    block_coef = lapply(mypls$block_coefficients, function(b) apply(b, c(1,2), sum))
-    preds[folds[[i]], ] = do.call('+',lapply(b_names, function(x) as.matrix(Xval[[x]])%*%block_coef[[x]]))
-    for (b in seq_along(block_coef_cv)) block_coef_cv[[b]][,,i] = block_coef[[b]]
+    preds[folds[[i]], ] = do.call('+',lapply(b_names, function(x) as.matrix(Xval[[x]])%*%mypls$block_coefficients[[x]]))
+    for (b in seq_along(block_coef_cv)) block_coef_cv[[b]][,,i] = mypls$block_coefficients[[b]]
 
   }
 
@@ -791,8 +790,7 @@ crossVal_mb = function(iter, X, Y, ncomp, k = 5, scaling, blocks, scalingY, seed
   RMSE = sqrt((1/(nrow(X[[1]])*ncol(Y)))*sum((Y-preds)^2))
 
   #R2
-  block_coef = lapply(plsr2$block_coefficients, function(b) apply(b, c(1,2), sum))
-  yhat = do.call('+',lapply(b_names, function(x) as.matrix(X[[x]])%*%block_coef[[x]]))
+  yhat = do.call('+',lapply(b_names, function(x) as.matrix(X[[x]])%*%plsr2$block_coefficients[[x]]))
 
   SCR = sum((Y-yhat)^2)
   SCT = sum(Y^2)
@@ -1007,9 +1005,8 @@ crossVal_plsda_mb = function(iter, X, Y, Y2, ncomp, k = 5, scaling, blocks, scal
     mypls = nipals_mbpls(X = Xfold, Y = Yfold, ncomp = ncomp)
 
     for (j in 1:ncomp){
-      block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:j, drop = FALSE], c(1,2), sum))
-      preds[folds[[i]], , j] = do.call('+',lapply(b_names, function(x) as.matrix(Xval[[x]])%*%block_coef[[x]]))
-      for (b in seq_along(block_coef_cv)) block_coef_cv[[b]][j,,,i] = block_coef[[b]]
+      preds[folds[[i]], , j] = do.call('+',lapply(b_names, function(x) as.matrix(Xval[[x]])%*%mypls$block_coefficients[[x]]))
+      for (b in seq_along(block_coef_cv)) block_coef_cv[[b]][j,,,i] = mypls$block_coefficients[[b]]
     }
   }
 
@@ -1035,8 +1032,7 @@ crossVal_plsda_mb = function(iter, X, Y, Y2, ncomp, k = 5, scaling, blocks, scal
     RMSE[j] = sqrt((1/(nrow(X[[1]])*ncol(Y)))*sum((Y-Ypred)^2))
 
     #R2
-    block_coef = lapply(plsr2$block_coefficients, function(b) apply(b[,,1:j, drop = FALSE], c(1,2), sum))
-    yhat = do.call('+',lapply(b_names, function(x) as.matrix(X[[x]])%*%block_coef[[x]]))
+    yhat = do.call('+',lapply(b_names, function(x) as.matrix(X[[x]])%*%plsr2$block_coefficients[[x]]))
 
     SCR = sum((Y-yhat)^2)
     SCT = sum(Y^2)
@@ -1343,7 +1339,6 @@ crossForVal_mb = function(iter, X, Y, ncomp, k = 5, scaling, scalingY, seed, met
   Y = Y[sample(nrow(Y)), ,drop=FALSE]
 
   preds = matrix(0, nrow(X[[1]]), ncol(Y))
-  block_coef_cv = lapply(seq_along(X), function(b) array(0, dim = c(ncol(X[[b]]), ncol(Y), length(folds))))
 
   for (i in 1:length(folds)){
 
@@ -1375,9 +1370,7 @@ crossForVal_mb = function(iter, X, Y, ncomp, k = 5, scaling, scalingY, seed, met
 
     mypls = nipals_mbpls(X = Xfold, Y = Yfold, ncomp = ncomp)
 
-    block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:ncomp, drop = FALSE], c(1,2), sum))
-    preds[folds[[i]], ] = do.call('+',lapply(b_names, function(x) as.matrix(Xval[[x]])%*%block_coef[[x]]))
-    for (b in seq_along(block_coef_cv)) block_coef_cv[[b]][,,i] = block_coef[[b]]
+    preds[folds[[i]], ] = do.call('+',lapply(b_names, function(x) as.matrix(Xval[[x]])%*%mypls$block_coefficients[[x]]))
   }
 
   #Calculate metrics
@@ -1400,8 +1393,7 @@ crossForVal_mb = function(iter, X, Y, ncomp, k = 5, scaling, scalingY, seed, met
   RMSE = sqrt((1/(nrow(X[[1]])*ncol(Y)))*sum((Y-Ypred)^2))
 
   #R2
-  block_coef = lapply(plsr2$block_coefficients, function(b) apply(b[,,1:ncomp, drop = FALSE], c(1,2), sum))
-  yhat = do.call('+',lapply(b_names, function(x) as.matrix(X[[x]])%*%block_coef[[x]]))
+  yhat = do.call('+',lapply(b_names, function(x) as.matrix(X[[x]])%*%plsr2$block_coefficients[[x]]))
 
   SCR = sum((Y-yhat)^2)
   SCT = sum(Y^2)
@@ -1493,7 +1485,7 @@ plsValidation = function(X, Y, scaling, scalingY, ncomp = NULL, folds = 5 , perm
 
 T2plot = function(x, K, conf) {
 
-  misScores = x$scores[,1:K]
+  misScores = x$scores[,1:K,drop=FALSE]
   eigval = x$explVar$eigenVal[1:K]
   miT2 = colSums(t(misScores**2)/eigval)
   I = nrow(misScores)
@@ -1525,8 +1517,8 @@ T2plot = function(x, K, conf) {
 
 RSSplot = function(x, K, conf) {
 
-  misScores = x$scores[,1:K]
-  misLoadings = x$loadings[,1:K]
+  misScores = x$scores[,1:K,drop=FALSE]
+  misLoadings = x$loadings[,1:K,drop=FALSE]
   X = x$X
   myE = X - misScores %*% t(misLoadings)
   myE[is.na(myE)] = 0
@@ -5191,8 +5183,7 @@ plsPredict = function(x, new = NULL, plot = TRUE) {
     if(any(unlist(lapply(new, function(x) any(rowSums(is.na(x))>0))))){
       return(stop('NAs are not allowed in new observations. Consider using PLS with block-scaling rather than MBPLS'))
     } else{
-      block_coef = lapply(x$coefficients, function(b) apply(b[,,1:x$ncomp, drop = FALSE], c(1,2), sum))
-      prediction = do.call('+',lapply(b_names, function(b) as.matrix(new[[b]])%*%block_coef[[b]]))
+      prediction = do.call('+',lapply(b_names, function(b) as.matrix(new[[b]])%*%x$block_coefficients[[b]]))
     }
 
     prediction = sweep(prediction, 2, x$scaling$scaleY, FUN = "*")
@@ -5268,8 +5259,7 @@ plsdaPredict = function(x, new = NULL, plot = TRUE) {
     if(any(unlist(lapply(new, function(x) any(rowSums(is.na(x))>0))))){
       return(stop('NAs are not allowed in new observations. Consider using PLS with block-scaling rather than MBPLS'))
     } else{
-      block_coef = lapply(x$coefficients, function(b) apply(b[,,1:x$ncomp, drop = FALSE], c(1,2), sum))
-      prediction = do.call('+',lapply(b_names, function(b) as.matrix(new[[b]])%*%block_coef[[b]]))
+      prediction = do.call('+',lapply(b_names, function(b) as.matrix(new[[b]])%*%x$block_coefficients[[b]]))
     }
 
     prediction = sweep(prediction, 2, x$scaling$scaleY, FUN = "*")
@@ -5482,10 +5472,9 @@ JK = function(m, alpha = 0.05){
 
       ## Modelo PLS
       mypls = nipals_mbpls(x,y,ncomp = m$ncomp)
-      block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:m$ncomp, drop = FALSE], c(1,2), sum))
 
       for (b in seq_along(x)) {
-        a[[b]] = cbind(a[[b]], as.vector(block_coef[[b]]))
+        a[[b]] = cbind(a[[b]], as.vector(mypls$block_coefficients[[b]]))
       }
     }
 
@@ -5566,8 +5555,7 @@ perm = function(x, R, threshold){
     for (i in 1:R){
       Yperm = Y[sample(nrow(Y),replace = FALSE),,drop=FALSE]
       mymbpls = nipals_mbpls(X, Yperm, ncomp = k)
-      block_coef = lapply(mymbpls$block_coefficients, function(b) apply(b[,,1:k, drop = FALSE], c(1,2), sum))
-      a[,i,] = do.call(rbind, block_coef)
+      a[,i,] = do.call(rbind, mymbpls$block_coefficients)
     }
     for(i in 1:nrow(a)){
       for (j in 1:dim(a)[3]) {
