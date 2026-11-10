@@ -1188,8 +1188,8 @@ plsdaPlot = function(x,
 
       if (is.null(newObs) & is.null(colBy)){
         colBy = x$input$Y
-      } else{
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(Xnew)))))
+      } else if(!is.null(newObs)){
+        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1221,8 +1221,8 @@ plsdaPlot = function(x,
 
       if (is.null(newObs) & is.null(colBy)){
         colBy = x$input$Y
-      } else{
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(Xnew)))))
+      } else if (!is.null(newObs)){
+        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1377,8 +1377,8 @@ plsdaPlot = function(x,
 
       if (is.null(newObs) & is.null(colBy)){
         colBy = x$input$Y
-      } else{
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(Xnew)))))
+      } else if (!is.null(newObs)){
+        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1466,8 +1466,8 @@ plsdaPlot = function(x,
 
       if (is.null(newObs) & is.null(colBy)){
         colBy = x$input$Y
-      } else{
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(Xnew)))))
+      } else if (!is.null(newObs)){
+        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1504,8 +1504,8 @@ plsdaPlot = function(x,
 
       if (is.null(newObs) & is.null(colBy)){
         colBy = x$input$Y
-      } else{
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(Xnew)))))
+      } else if (!is.null(newObs)){
+        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1608,8 +1608,8 @@ plsdaPlot = function(x,
 
       if (is.null(newObs) & is.null(colBy)){
         colBy = x$input$Y
-      } else{
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(Xnew)))))
+      } else if (!is.null(newObs)){
+        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 

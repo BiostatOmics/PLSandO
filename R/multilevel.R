@@ -107,9 +107,6 @@ multilevel = function(x, y = NULL, design =NULL,
     return(list('model' = mypls, 'Xm' = Xm, 'Xw' = Xw, 'Xb' = Xb, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'scalingY'= scalingY, 'design' = design, 'model' = 'multi')))
   } else{
 
-    Py = suppressWarnings(Preparing(y, includeFactors = T, CVfilter = 0.01, excludeNA = 0.2))
-    Y = Py$x
-
     mypls = plsda(Xw, Y, ncomp = ncomp, scaling = scaling, scalingY = scalingY, cvFolds = cvFolds, rep = rep, perm = perm, train = train, alpha = alpha, parallel = parallel)
 
     return(list('model' = mypls, 'Xm' = Xm, 'Xw' = Xw, 'Xb' = Xb, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'scalingY'= scalingY, 'design' = design, 'model' = 'multi')))
