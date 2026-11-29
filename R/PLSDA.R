@@ -1187,9 +1187,9 @@ plsdaPlot = function(x,
       if(!is.null(shapeBy) & length(shapeBy)>1) shapeBy = as.data.frame(shapeBy)
 
       if (is.null(newObs) & is.null(colBy)){
-        colBy = x$input$Y
+        colBy = x$input$y
       } else if(!is.null(newObs)){
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
+        colBy = as.data.frame(c(x$input$y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1220,9 +1220,9 @@ plsdaPlot = function(x,
       if(!is.null(shapeBy) & length(shapeBy)>1) shapeBy = as.data.frame(shapeBy)
 
       if (is.null(newObs) & is.null(colBy)){
-        colBy = x$input$Y
+        colBy = x$input$y
       } else if (!is.null(newObs)){
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
+        colBy = as.data.frame(c(x$input$y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1376,9 +1376,9 @@ plsdaPlot = function(x,
       if(!is.null(shapeBy) & length(shapeBy)>1) shapeBy = as.data.frame(shapeBy)
 
       if (is.null(newObs) & is.null(colBy)){
-        colBy = x$input$Y
+        colBy = x$input$y
       } else if (!is.null(newObs)){
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
+        colBy = as.data.frame(c(x$input$y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1465,9 +1465,9 @@ plsdaPlot = function(x,
       if(!is.null(shapeBy) & length(shapeBy)>1) shapeBy = as.data.frame(shapeBy)
 
       if (is.null(newObs) & is.null(colBy)){
-        colBy = x$input$Y
+        colBy = x$input$y
       } else if (!is.null(newObs)){
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
+        colBy = as.data.frame(c(x$input$y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1503,9 +1503,9 @@ plsdaPlot = function(x,
       if(!is.null(shapeBy) & length(shapeBy)>1) shapeBy = as.data.frame(shapeBy)
 
       if (is.null(newObs) & is.null(colBy)){
-        colBy = x$input$Y
+        colBy = x$input$y
       } else if (!is.null(newObs)){
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
+        colBy = as.data.frame(c(x$input$y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
@@ -1607,9 +1607,9 @@ plsdaPlot = function(x,
       if(!is.null(shapeBy) & length(shapeBy)>1) shapeBy = as.data.frame(shapeBy)
 
       if (is.null(newObs) & is.null(colBy)){
-        colBy = x$input$Y
+        colBy = x$input$y
       } else if (!is.null(newObs)){
-        colBy = as.data.frame(c(x$input$Y[,1], as.factor(rep('newObs',nrow(newObs)))))
+        colBy = as.data.frame(c(x$input$y[,1], as.factor(rep('newObs',nrow(newObs)))))
         colnames(colBy) = 'colBy'
       }
 
