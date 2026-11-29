@@ -1554,6 +1554,8 @@ RSSplot = function(x, K, conf) {
 
 contribT2 = function (X, scores, loadings, eigenval, observ, cutoff = 2) {
   # X is data matrix and must be centered (or centered and scaled if data were scaled)
+  X = as.matrix(X); scores = as.matrix(scores); loadings = as.matrix(loadings)
+
   misScoresNorm = t(t(scores**2) / eigenval)
   misContrib = NULL
   for (oo in observ) {

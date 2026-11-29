@@ -568,7 +568,7 @@ outlierContrib = function(x, outliers, labelSize = 1, specificObs = NULL) {
   } else {
     message(paste0("There are ", num, " moderate outliers in the data provided.\n"))
     miscontrRSS = ContriSCR(E = outliers$E, SCR = outliers$RSS)
-    miscontrRSS = miscontrRSS[modera,,drop = FALSE]
+    miscontrRSS = as.matrix(miscontrRSS[modera,,drop = FALSE])
     if (num > 10) {
       message(paste0("Only the 10 most moderate outliers will be plotted.\n"))
       num = 10
