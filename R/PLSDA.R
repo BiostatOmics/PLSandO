@@ -145,7 +145,7 @@ plsda = function(x, y,
       r2_diff = diff(mean_r2_per_component)
       q2_diff = diff(mean_q2_per_component)
 
-      ncomp = if(length(mean_ber_per_component)< 3) which.min(mean_ber_per_component) else kneedle::kneedle(1:length(mean_ber_per_component), mean_ber_per_component, decreasing = T)[1] #BER    La libreria esta basada en el paper Finding a Kneedle in a Haystack: Detecting Knee Points in System Behavior
+      ncomp = if(length(mean_ber_per_component)< 3) which.min(mean_ber_per_component) else tryCatch(kneedle::kneedle(1:length(mean_ber_per_component), mean_ber_per_component, decreasing = T)[1], error = function(e) which.min(mean_ber_per_component)) #BER    La libreria esta basada en el paper Finding a Kneedle in a Haystack: Detecting Knee Points in System Behavior
 
     } else{
       res_cross = plsda_cross(X = x, Y = y, Y2=Y, scaling = scaling, blocks = NULL, scalingY = scalingY, ncomp = ncomp, folds = cvFolds, rep = rep, parallel = parallel, algo = algo)
@@ -580,7 +580,7 @@ plsda = function(x, y,
       r2_diff = diff(mean_r2_per_component)
       q2_diff = diff(mean_q2_per_component)
 
-      ncomp = if(length(mean_ber_per_component)< 3) which.min(mean_ber_per_component) else kneedle::kneedle(1:length(mean_ber_per_component), mean_ber_per_component, decreasing = T)[1] #BER    La libreria esta basada en el paper Finding a Kneedle in a Haystack: Detecting Knee Points in System Behavior
+      ncomp = if(length(mean_ber_per_component)< 3) which.min(mean_ber_per_component) else tryCatch(kneedle::kneedle(1:length(mean_ber_per_component), mean_ber_per_component, decreasing = T)[1], error = function(e) which.min(mean_ber_per_component)) #BER    La libreria esta basada en el paper Finding a Kneedle in a Haystack: Detecting Knee Points in System Behavior
 
     } else{
       res_cross = plsda_cross(X = x, Y = y, Y2=Y, scaling = scaling, blocks = blocks, scalingY = scalingY, ncomp = ncomp, folds = cvFolds, rep = rep, parallel = parallel, algo = algo)
