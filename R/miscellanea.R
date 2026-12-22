@@ -156,7 +156,7 @@ prepare_x = function(df, includeFactors = TRUE, removed_vars){
     return(setNames(list(x), col))
   })
 
-  df = as.data.frame(do.call(c, df))
+  df = as.data.frame(do.call(c, df), check.names = FALSE)
   rownames(df) = rownam
   return(list(x = df, removed_vars = removed_vars))
 }
