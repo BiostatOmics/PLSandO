@@ -5564,7 +5564,9 @@ JK = function(m, alpha = 0.05) {
 
     Jack = p.jack(coef = coef, coef_cv = coef_cv, A = 1, alpha = alpha)
 
-  } else {
+  }
+
+  if (m$input$algo == 'mbpls' | m$input$algo == 'mbplsda') {
 
     coef = m$coefficients
     X = m$input$X; Y = as.matrix(m$input$Y); kY = ncol(Y)
@@ -5651,7 +5653,7 @@ perm = function(x, R, threshold){
     X = as.data.frame(x$X)
     coefmod = x$coefficients
     a = array(NA, dim=c(ncol(X),R,ncol(Y)))
-    p.coefs = UCI_coef = LCI_coef = matrix(NA, nrow=ncol(X), ncol=ncol(Y))
+    p.coefs = UCI_coef = LCI_coef = matrix(NA, nrow=ncol(X), ncol=ncol(Y), dimnames = dimnames(coefmod))
     for (i in 1:R){
       Yperm = Y[sample(nrow(Y),replace = FALSE),,drop=FALSE]
       mypls = nipals_pls(X, Yperm, ncomp = k)
@@ -5675,40 +5677,49 @@ perm = function(x, R, threshold){
 
   }
 
-  if(x$input$algo == 'mbpls'){
+  if(x$input$algo == 'mbpls' | x$input$algo == 'mbplsda'){
     X = x$X
-    coefmod = x$coefficients_summary[,'coefficient',drop=FALSE]
-    a = array(NA, dim=c(nrow(x$coefficients_summary),R,ncol(Y)))
-    p.coefs = UCI_coef = LCI_coef = matrix(NA, nrow=nrow(x$coefficients_summary), ncol=ncol(Y))
+    b_names = names(X)
+    coef_blocks = lapply(b_names, function(b) {
+      obj = x$coefficients[[b]]
+      if (length(dim(obj)) == 3L) apply(obj[, , seq_len(k), drop = FALSE], c(1, 2), sum) else as.matrix(obj)
+    })
+
+    a = array(NA, dim = c(sum(vapply(coef_blocks, nrow, integer(1))), R, ncol(Y)))
+
     for (i in 1:R){
       Yperm = Y[sample(nrow(Y),replace = FALSE),,drop=FALSE]
-      if(x$input$model=='pls'){
-        mymbpls = nipals_mbpls(X, Yperm, ncomp = k)
-        a[,i,] = do.call(rbind, mymbpls$block_coefficients)
-      }else{
-        mymbpls = nipals_mbplsda(X, Yperm, ncomp = k)
-        block_coef = lapply(mymbpls$block_coefficients, function(b) apply(b[,,1:k, drop = FALSE], c(1,2), sum))
-        a[,i,] = do.call(rbind, block_coef)
-      }
-
+      mymbpls = if (x$input$model == 'pls') nipals_mbpls(X, Yperm, ncomp = k) else nipals_mbplsda(X, Yperm, ncomp = k)
+      a[, i, ] = do.call(rbind, lapply(mymbpls$block_coefficients, function(obj) {
+        if (length(dim(obj)) == 3L) apply(obj[, , seq_len(k), drop = FALSE], c(1, 2), sum) else as.matrix(obj)
+      }))
     }
+    coefmod = do.call(rbind, coef_blocks)
+    p.coefs = UCI_coef = LCI_coef = matrix(NA, nrow=nrow(coefmod), ncol=ncol(Y), dimnames = dimnames(coefmod))
+
     for(i in 1:nrow(a)){
-      for (j in 1:dim(a)[3]) {
+      for (j in 1:ncol(Y)) {
         coefs = a[i,,j]
         p.coefs[i,j] = ifelse(coefmod[i,j] > 0, (sum(coefs > coefmod[i,j]) + sum(coefs < -coefmod[i,j]) )/ R, (sum(coefs < coefmod[i,j]) + sum(coefs > -coefmod[i,j])) / R)
         LCI_coef[i,j] = coefmod[i,j] + quantile(coefs-mean(coefs), prob=threshold/2)
         UCI_coef[i,j] = coefmod[i,j] + quantile(coefs - mean(coefs), prob=1-(threshold/2))
       }
     }
-    rownames(p.coefs) = rownames(coefmod)
-    colnames(p.coefs) = colnames(coefmod)
 
-    return(list(
-      UCI_coef = UCI_coef,
-      LCI_coef = LCI_coef,
-      pval = p.coefs ))
+    row_offset = 0L
+    tabs = do.call(rbind, lapply(seq_along(b_names), function(idx) {
+      b = b_names[idx]
+      rows = row_offset + seq_len(nrow(coef_blocks[[idx]]))
+      row_offset <<- row_offset + nrow(coef_blocks[[idx]])
+      m_coef = reshape2::melt(coef_blocks[[idx]], varnames = c("variable", "response"), value.name = "coefficient")
+      data.frame(m_coef, pValPerm = c(p.coefs[rows, , drop = FALSE]), LCI_Perm = c(LCI_coef[rows, , drop = FALSE]), UCI_Perm = c(UCI_coef[rows, , drop = FALSE]), Block = b)
+    }))
 
-
+    return(lapply(split(tabs, tabs$response), function(df) {
+      out = df[, c("coefficient", "pValPerm", "LCI_Perm", "UCI_Perm", "Block")]
+      rownames(out) = make.unique(as.character(df$variable))
+      out
+    }))
   }
 
 }

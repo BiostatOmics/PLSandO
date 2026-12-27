@@ -2042,14 +2042,20 @@ plsVarSel = function(x,
 
     } else{
 
-      resum_tab = data.frame(
-        variable   = rownames(x$coefficients),
-        reshape2::melt(x$coefficients, varnames = c("variable", "response"), value.name = "coefficient")[, -1],
-        pValPerm = as.vector(rPerm$pval),
-        LCI_Perm = as.vector(rPerm$LCI_coef),
-        UCI_Perm = as.vector(rPerm$UCI_coef))
+      if(x$input$model == 'plsda') x$coefficients = lapply(x$coefficients, function(b) apply(b[,,1:x$ncomp, drop = FALSE], c(1,2), sum))
 
-      resum_tab = split(resum_tab, resum_tab$response)
+      if(x$input$algo == 'nipals'){
+        resum_tab = data.frame(
+          variable   = rownames(x$coefficients),
+          reshape2::melt(x$coefficients, varnames = c("variable", "response"), value.name = "coefficient")[, -1],
+          pValPerm = as.vector(rPerm$pval),
+          LCI_Perm = as.vector(rPerm$LCI_coef),
+          UCI_Perm = as.vector(rPerm$UCI_coef))
+
+        resum_tab = split(resum_tab, resum_tab$response)
+      } else{
+        resum_tab = lapply(rPerm, function(df) cbind(variable = rownames(df), df))
+      }
 
       vars = lapply(resum_tab, function(df) {
         out = df[, c("variable", "pValPerm")]
@@ -2197,7 +2203,7 @@ plsVarSel = function(x,
 
   if(type == 'sMC'){
 
-    if(x$input$algo == 'mbpls') return(stop('Not available for multiblock models'))
+    if(x$input$algo == 'mbpls' | x$input$algo == 'mbplsda') return(stop('Not available for multiblock models'))
     if (is.null(threshold)) threshold = 0.05
 
     rsMC = SMC(x$X, x$coefficients[,1,drop=FALSE])
