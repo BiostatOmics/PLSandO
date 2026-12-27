@@ -273,7 +273,7 @@ pls = function(x, y,
       })
     }
 
-    ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%mypls$block_coefficients[[b]]))
+    ypred = Reduce('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%mypls$block_coefficients[[b]]))
     SCEY = sum(colSums(ypred**2))
 
     p = sum(sapply(x, ncol))

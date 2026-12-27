@@ -228,7 +228,7 @@ plsda = function(x, y,
       })
     }
 
-    ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
+    ypred = Reduce('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
     SCEY = sum(colSums(ypred**2))
 
     p = sum(sapply(x, ncol))
@@ -257,7 +257,7 @@ plsda = function(x, y,
         R2[i] = 1- (SCR/SCT)
         #R2Y
         block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:i, drop = FALSE], c(1,2), sum))
-        ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
+        ypred = Reduce('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
 
         SCRY = sum(colSums((ypred-y)**2))
         SCTY = sum(colSums(y**2))
@@ -323,7 +323,7 @@ plsda = function(x, y,
         R2[i] = 1- (SCR/SCT)
         #R2Y
         block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:i, drop = FALSE], c(1,2), sum))
-        ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
+        ypred = Reduce('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
 
         SCRY = sum(colSums((ypred-y)**2))
         SCTY = sum(colSums(y**2))
@@ -370,7 +370,7 @@ plsda = function(x, y,
         SCT = sum(unlist(lapply(b_names, function(b) colSums(xTest[[b]]**2))))
         R2test[i] = 1- (SCR/SCT)
         #R2Ytest
-        ypred = do.call('+',lapply(b_names, function(b) as.matrix(xTest[[b]])%*%block_coef[[b]]))
+        ypred = Reduce('+',lapply(b_names, function(b) as.matrix(xTest[[b]])%*%block_coef[[b]]))
         SCRY = sum(colSums((ypred-yTest)**2))
         SCTY = sum(colSums(yTest**2))
         R2Ytest[i] = 1- (SCRY/SCTY)
