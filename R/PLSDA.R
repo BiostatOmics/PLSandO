@@ -73,7 +73,7 @@ plsda = function(x, y,
 
     x = setNames(lapply(b_names, function(y) P[[y]]$x), b_names)
 
-    rownames_consistency = all(lapply(b_names, function(b) identical(rownames(x[[b]]), rownames(x[[1]]))))
+    rownames_consistency = all(sapply(x, function(b) identical(rownames(b), rownames(x[[1]]))))
     if(!rownames_consistency){
       for (i in 2:length(x)) {
         if (!identical(rownames(x[[1]]), rownames(x[[i]]))) {
@@ -184,15 +184,17 @@ plsda = function(x, y,
 
     ## Modelo PLS
 
-    mypls = nipals_mbpls(x,y,ncomp = ncomp)
+    mypls = nipals_mbplsda(x,y,ncomp = ncomp)
+
+    block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:ncomp, drop = FALSE], c(1,2), sum))
 
     block_coef_cv = setNames(lapply(seq_along(b_names), function(b) array(unlist(lapply(res_cross, function(r) r$block_coef_cv[[b]])), dim = c(dim(res_cross[[1]]$block_coef_cv[[1]])[1:3], dim(res_cross[[1]]$block_coef_cv[[1]])[4] * rep)) ), b_names)
-    blockJack = setNames(lapply(seq_along(b_names), function(b) p.jack(mypls$block_coefficients[[b]], block_coef_cv[[b]], ncomp, alpha) ), b_names)
+    blockJack = setNames(lapply(seq_along(b_names), function(b) p.jack(block_coef[[b]], block_coef_cv[[b]], ncomp, alpha) ), b_names)
 
     if(ncol(y)==1){
 
       block_tables = lapply(b_names, function(b) {
-        coef_mat = data.frame( "coefficient" = mypls$block_coefficients[[b]],
+        coef_mat = data.frame( "coefficient" = block_coef[[b]],
                                "pValJK" = blockJack[[b]]$pval,
                                "LCI_JK" = blockJack[[b]]$LCI_coef,
                                "UCI_JK" = blockJack[[b]]$UCI_coef,
@@ -204,7 +206,7 @@ plsda = function(x, y,
 
       block_tables = lapply(b_names, function(b) {
 
-        melted = reshape2::melt(mypls$block_coefficients[[b]], varnames = c("variable", "response"), value.name = "coefficient")
+        melted = reshape2::melt(block_coef[[b]], varnames = c("variable", "response"), value.name = "coefficient")
         data.frame(
           variable   = melted$variable,
           response   = melted$response,
@@ -226,7 +228,7 @@ plsda = function(x, y,
       })
     }
 
-    ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%mypls$block_coefficients[[b]]))
+    ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
     SCEY = sum(colSums(ypred**2))
 
     p = sum(sapply(x, ncol))
@@ -244,7 +246,7 @@ plsda = function(x, y,
     SCEYa =  sapply(1:ncomp, function(a) sum(tcrossprod(mypls$super_scores[, a], mypls$loadingsY[, a])^2))
     vip = sqrt(p * rowSums(sweep(W^2, 2,SCEYa, "*")) / SCEY)
 
-    R2 = R2Y = f1score = MCC = Etot = BER = numeric(ncomp)
+    R2 = R2Y = f1score = MCC = Etot = ber = numeric(ncomp)
 
     if (is.null(xTest)) {
       for (i in 1:ncomp) {
@@ -254,7 +256,8 @@ plsda = function(x, y,
         SCT = sum(unlist(lapply(b_names, function(b) colSums(x[[b]]**2))))
         R2[i] = 1- (SCR/SCT)
         #R2Y
-        ypred = tcrossprod(mypls$super_scores[, 1:i, drop = FALSE], mypls$loadingsY[, 1:i, drop = FALSE])
+        block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:i, drop = FALSE], c(1,2), sum))
+        ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
 
         SCRY = sum(colSums((ypred-y)**2))
         SCTY = sum(colSums(y**2))
@@ -277,7 +280,7 @@ plsda = function(x, y,
 
         #Error
         Etot[i] = mean(real_class != pred_class)
-        BER[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
+        ber[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
       }
 
       r2_diff = c(R2[1], diff(R2))
@@ -295,7 +298,7 @@ plsda = function(x, y,
                          "F1score" = f1score,
                          "MCC" = MCC,
                          "Etot" = Etot,
-                         "BER" = BER)
+                         "BER" = ber)
 
     } else{
 
@@ -310,7 +313,6 @@ plsda = function(x, y,
       yTest = sweep(yTest, 2, escaladoY, FUN = "/")
 
       R2test = R2Ytest = f1scoretest = MCCtest = BERtest = Etottest = numeric(ncomp)
-      super_scoresTest = matrix(0, nrow = nrow(xTest[[1]]), ncol = ncomp)
 
       for (i in 1:ncomp) {
 
@@ -320,7 +322,8 @@ plsda = function(x, y,
         SCT = sum(unlist(lapply(b_names, function(b) colSums(x[[b]]**2))))
         R2[i] = 1- (SCR/SCT)
         #R2Y
-        ypred = tcrossprod(mypls$super_scores[, 1:i, drop = FALSE], mypls$loadingsY[, 1:i, drop = FALSE])
+        block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:i, drop = FALSE], c(1,2), sum))
+        ypred = do.call('+',lapply(b_names, function(b) as.matrix(x[[b]])%*%block_coef[[b]]))
 
         SCRY = sum(colSums((ypred-y)**2))
         SCTY = sum(colSums(y**2))
@@ -343,7 +346,7 @@ plsda = function(x, y,
 
         #Error
         Etot[i] = mean(real_class != pred_class)
-        BER[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
+        ber[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
 
         #R2Xtest
         if(i == 1){
@@ -352,7 +355,7 @@ plsda = function(x, y,
           super_scores = T_scores %*% mypls$weights[,1,drop=FALSE] / drop(crossprod(mypls$weights[,1,drop=FALSE]))
           xpredT = setNames(lapply(b_names, function(b) tcrossprod(super_scores, mypls$block_loadings[[b]][,1,drop=FALSE])),b_names)
           xpredTest = xpredT
-          super_scoresTest[,1] = super_scores
+
         } else{
           X_def = setNames(lapply(b_names, function(b) xTest[[b]] - xpredT[[b]]), b_names)
           t_b = setNames(lapply(b_names, function(b) (X_def[[b]]%*%mypls$block_weight[[b]][,i,drop=FALSE])/sqrt(ncol(xTest[[b]])) ), b_names)
@@ -360,14 +363,14 @@ plsda = function(x, y,
           super_scores = T_scores %*% mypls$weights[,i,drop=FALSE] / drop(crossprod(mypls$weights[,i,drop=FALSE]))
           xpredT = setNames(lapply(b_names, function(b) tcrossprod(super_scores, mypls$block_loadings[[b]][,i,drop=FALSE])),b_names)
           xpredTest = setNames(lapply(b_names, function(b) xpredTest[[b]] + xpredT[[b]] ),b_names)
-          super_scoresTest[, i] = super_scores
+
         }
 
         SCR = sum(unlist(lapply(b_names, function(b) colSums((xpredTest[[b]]-xTest[[b]])**2))))
         SCT = sum(unlist(lapply(b_names, function(b) colSums(xTest[[b]]**2))))
         R2test[i] = 1- (SCR/SCT)
         #R2Ytest
-        ypred = tcrossprod(super_scoresTest[, 1:i, drop = FALSE], mypls$loadingsY[, 1:i, drop = FALSE])
+        ypred = do.call('+',lapply(b_names, function(b) as.matrix(xTest[[b]])%*%block_coef[[b]]))
         SCRY = sum(colSums((ypred-yTest)**2))
         SCTY = sum(colSums(yTest**2))
         R2Ytest[i] = 1- (SCRY/SCTY)
@@ -414,7 +417,7 @@ plsda = function(x, y,
                          "MCCtest" = MCCtest,
                          "Etot" = Etot,
                          "Etottest" = Etottest,
-                         "BER" = BER,
+                         "BER" = ber,
                          "BERtest" = BERtest)
 
     }
@@ -646,7 +649,7 @@ plsda = function(x, y,
     SCEYa =  sapply(1:ncomp, function(j) sum(tcrossprod(mypls$scores[, j], mypls$loadingsY[, j])^2))
     vip = sqrt(ncol(x) * rowSums(sweep(mypls$weights^2, 2,SCEYa, "*")) / SCEY)
 
-    R2 = R2Y = f1score = MCC = Etot = BER = numeric(ncomp)
+    R2 = R2Y = f1score = MCC = Etot = ber = numeric(ncomp)
 
     if (is.null(xTest)) {
       for (i in 1:ncomp) {
@@ -677,7 +680,7 @@ plsda = function(x, y,
 
         #Error
         Etot[i] = mean(real_class != pred_class)
-        BER[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
+        ber[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
 
       }
 
@@ -696,7 +699,7 @@ plsda = function(x, y,
                          "F1score" = f1score,
                          "MCC" = MCC,
                          "Etot" = Etot,
-                         "BER" = BER)
+                         "BER" = ber)
 
     } else{
 
@@ -747,7 +750,7 @@ plsda = function(x, y,
 
         #Error
         Etot[i] = mean(real_class != pred_class)
-        BER[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
+        ber[i] = BER(TP, FP, FN, TN, epsilon = 0.00001)
 
 
         xpred = tcrossprod(Ttest[,1:i,drop=FALSE], mypls$loadings[,1:i,drop=FALSE])
@@ -803,7 +806,7 @@ plsda = function(x, y,
                          "MCCtest" = MCCtest,
                          "Etot" = Etot,
                          "Etottest" = Etottest,
-                         "BER" = BER,
+                         "BER" = ber,
                          "BERtest" = BERtest)
 
     }
