@@ -5316,7 +5316,7 @@ plsPredict = function(x, new = NULL, plot = TRUE) {
     if(any(unlist(lapply(new, function(x) any(rowSums(is.na(x))>0))))){
       return(stop('NAs are not allowed in new observations. Consider using PLS with block-scaling rather than MBPLS'))
     } else{
-      prediction = do.call('+',lapply(b_names, function(b) as.matrix(new[[b]])%*%x$block_coefficients[[b]]))
+      prediction = do.call('+',lapply(b_names, function(b) as.matrix(new[[b]])%*%x$coefficients[[b]]))
     }
 
     prediction = sweep(prediction, 2, x$scaling$scaleY, FUN = "*")

@@ -188,7 +188,7 @@ plsda = function(x, y,
 
     block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:ncomp, drop = FALSE], c(1,2), sum))
 
-    block_coef_cv = setNames(lapply(seq_along(b_names), function(b) array(unlist(lapply(res_cross, function(r) r$block_coef_cv[[b]])), dim = c(dim(res_cross[[1]]$block_coef_cv[[1]])[1:3], dim(res_cross[[1]]$block_coef_cv[[1]])[4] * rep)) ), b_names)
+    block_coef_cv = setNames(lapply(seq_along(b_names), function(b) array(unlist(lapply(res_cross, function(r) r$block_coef_cv[[b]])), dim = c(dim(res_cross[[1]]$block_coef_cv[[b]])[1:3], dim(res_cross[[1]]$block_coef_cv[[b]])[4] * rep)) ), b_names)
     blockJack = setNames(lapply(seq_along(b_names), function(b) p.jack(block_coef[[b]], block_coef_cv[[b]], ncomp, alpha) ), b_names)
 
     if(ncol(y)==1){
