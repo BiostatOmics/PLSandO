@@ -1870,14 +1870,20 @@ plsVarSel = function(x,
 
     } else{
 
-      resum_tab = data.frame(
-        variable   = rownames(x$coefficients),
-        reshape2::melt(x$coefficients, varnames = c("variable", "response"), value.name = "coefficient")[, -1],
-        pValJK = as.vector(rJK$pval),
-        LCI_JK = as.vector(rJK$LCI_coef),
-        UCI_JK = as.vector(rJK$UCI_coef))
+      if(x$input$model == 'plsda') x$coefficients = lapply(x$coefficients, function(b) apply(b[,,1:x$ncomp, drop = FALSE], c(1,2), sum))
 
-      resum_tab = split(resum_tab, resum_tab$response)
+      if(x$input$algo == 'nipals'){
+        resum_tab = data.frame(
+          variable   = rownames(x$coefficients),
+          reshape2::melt(x$coefficients, varnames = c("variable", "response"), value.name = "coefficient")[, -1],
+          pValJK = as.vector(rJK$pval),
+          LCI_JK = as.vector(rJK$LCI_coef),
+          UCI_JK = as.vector(rJK$UCI_coef))
+
+        resum_tab = split(resum_tab, resum_tab$response)
+      } else{
+        resum_tab = lapply(rJK, function(df) cbind(variable = rownames(df), df))
+      }
 
       vars = lapply(resum_tab, function(df) {
         out = df[, c("variable", "pValJK")]

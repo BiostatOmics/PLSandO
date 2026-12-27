@@ -5481,7 +5481,7 @@ p.jack = function(coef, coef_cv, A, alpha) {
   dims = dim(coef_cv)
   kX = dims[2]; kY = dims[3]; nCV = dims[4]
   coef_cv_a = array(0, dim = c(kX, kY, nCV))
-  var_coef = CI_coef = UCI_coef = LCI_coef = pval = matrix(0, nrow = kX, ncol = kY)
+  var_coef = CI_coef = UCI_coef = LCI_coef = pval = matrix(0, nrow = kX, ncol = kY, dimnames = dimnames(coef))
 
   # Jack-Knife correction factor dependent on the folds
   g = (nCV - 1) / nCV
@@ -5517,132 +5517,126 @@ p.jack = function(coef, coef_cv, A, alpha) {
   ))
 }
 
-JK = function(m, alpha = 0.05){
+JK = function(m, alpha = 0.05) {
 
-  ## Jack-Knife by loo procedure
+  ## Jack-Knife by LOO procedure using p.jack()
+  if (m$input$algo == 'nipals') {
 
-  if(m$input$algo=='nipals'){
+    coef = as.matrix(m$coefficients)
+    X = as.matrix(m$input$X); Y = as.matrix(m$input$Y)
+    kX = nrow(coef); kY = ncol(coef)
 
-    coef = as.matrix(m$coefficients); a = matrix(0, nrow = length(as.vector(coef)), ncol = nrow(m$input$X)) #### CORREGIR LAS DIMENSIONES PARA CUANDO PLS2
-    X = m$input$X ; Y = m$input$Y
+    if (m$input$model == 'plsda') Y = as.matrix(Preparing(Y)$x)
 
-    if(m$input$model == 'plsda') Y = Preparing(Y)$x
+    coef_cv = array(0, dim = c(1, kX, kY, nrow(X)))
 
-    for (i in 1: nrow(X)) {
+    for (i in 1:nrow(X)) {
 
       ## Scaling X
-      x = X[-i,,drop=FALSE]
-      y = Y[-i,,drop=FALSE]
+      x = X[-i,, drop = FALSE]
+      y = Y[-i,, drop = FALSE]
 
       if (m$input$scalingType != 'none') {
-        escalado = Scaling(x, scaling= m$input$scalingType, blocks = m$input$blocks)
+        escalado = Scaling(x, scaling = m$input$scalingType, blocks = m$input$blocks)
         x = escalado$x
       }
 
       ## Scaling Y
-
       if (m$input$scalingTypeY != 'none') {
-        escaladoY = Scaling(y, scaling= m$input$scalingTypeY, blocks = m$input$blocks)
+        escaladoY = Scaling(y, scaling = m$input$scalingTypeY, blocks = m$input$blocks)
         y = escaladoY$x
       }
 
       ## Modelo PLS
-      mypls = nipals_pls(x,y,ncomp = m$ncomp)
+      mypls = nipals_pls(x, y, ncomp = m$ncomp)
 
-      if(nrow(mypls$coefficients)<nrow(coef)){
+      if (nrow(mypls$coefficients) < kX) {
         exclvar=setdiff(rownames(coef),rownames(mypls$coefficients))
-        b<-matrix(0,ncol=1,nrow = length(exclvar))
-        rownames(b)<-exclvar
+        b = matrix(0, nrow = length(exclvar), ncol = kY)
+        rownames(b) = exclvar
+        colnames(b) = colnames(mypls$coefficients)
         mypls$coefficients=rbind(mypls$coefficients,b)
-
       }
+
       order = match(rownames(coef), rownames(mypls$coefficients))
-      a[, i] = as.vector(mypls$coefficients[order, ])
+      coef_cv[1, , , i] = mypls$coefficients[order, , drop = FALSE]
     }
 
-    est = (a-matrix(as.vector(coef), nrow = nrow(length(as.vector(coef))),ncol = nrow(X)))^2
-    estjack = sqrt(((nrow(X)-1)/nrow(X)) * rowSums(est))
+    Jack = p.jack(coef = coef, coef_cv = coef_cv, A = 1, alpha = alpha)
 
-    pval = 2*pt(abs(coef/estjack), df = nrow(X)-1, lower.tail = FALSE)
-    UCI_coef = coef+ qt(1 - (alpha)/ 2, df = nrow(X)-1)* estjack
-    LCI_coef = coef- qt(1 - (alpha)/ 2, df = nrow(X)-1)* estjack
-
-    Jack = list(UCI_coef = UCI_coef, LCI_coef = LCI_coef, pval = pval)
-
-  } else{
+  } else {
 
     coef = m$coefficients
-    X = m$input$X ; Y = m$input$Y
-    a = lapply(m$X, function(block) matrix(0, nrow = ncol(block) * ncol(Y), ncol = nrow(X[[1]])))
+    X = m$input$X; Y = as.matrix(m$input$Y); kY = ncol(Y)
 
-    if(m$input$model == 'plsda') Y = Preparing(Y)$x
+    if (m$input$model == 'plsda') Y = as.matrix(Preparing(Y)$x)
 
-    for (i in 1: nrow(X[[1]])) {
+    coef_cv = lapply(seq_along(X), function(b) array(0, dim = c(1, ncol(X[[b]]), kY, nrow(X[[1]]))))
+
+    for (i in 1:nrow(X[[1]])) {
 
       ## Scaling X
-      x = lapply(X, function(x) x[-i,,drop=FALSE])
-      y = Y[-i,,drop=FALSE]
+      x = lapply(X, function(blk) blk[-i, , drop = FALSE])
+      y = Y[-i, , drop = FALSE]
 
       if (m$input$scalingType != 'none') {
-        escalado = lapply(x, function(y) Scaling(y, scaling = m$input$scalingType, blocks = NULL))
+        escalado = lapply(x, function(blk) Scaling(blk, scaling = m$input$scalingType, blocks = NULL))
         x = lapply(escalado, `[[`, "x")
       }
 
       ## Scaling Y
       if (m$input$scalingTypeY != 'none') {
-        escaladoY = Scaling(y, scaling= m$input$scalingTypeY, blocks = m$input$blocks)
+        escaladoY = Scaling(y, scaling = m$input$scalingTypeY, blocks = m$input$blocks)
         y = escaladoY$x
       }
 
-      ## Modelo PLS
-
-      if(m$input$model == 'pls'){
-        mypls = nipals_mbpls(x,y,ncomp = m$ncomp)
+      ## Modelo MB-PLS
+      if (m$input$model == 'pls'){
+        mypls = nipals_mbpls(x, y, ncomp = m$ncomp)
 
         for (b in seq_along(x)) {
-          a[[b]][,i] = as.vector(as.matrix(mypls$block_coefficients[[b]]))
+          coef_cv[[b]][1, , , i] = matrix(
+            mypls$block_coefficients[[b]],
+            nrow = ncol(x[[b]]),
+            ncol = kY
+          )
         }
       } else{
         mypls = nipals_mbplsda(x,y,ncomp = m$ncomp)
         block_coef = lapply(mypls$block_coefficients, function(b) apply(b[,,1:m$ncomp, drop = FALSE], c(1,2), sum))
+
         for (b in seq_along(x)) {
-          a[[b]][,i] = as.vector(matrix(block_coef[[b]], nrow = ncol(X[[b]]), ncol = ncol(Y)))
+          coef_cv[[b]][1, , , i] = matrix(
+            block_coef[[b]],
+            nrow = ncol(x[[b]]),
+            ncol = kY
+          )
         }
       }
 
-    }
-
-    Jack = list(UCI_coef = list(), LCI_coef = list(), pval = list())
-
-    for (b in seq_along(a)) {
-
-      coef_block = as.matrix(coef[[b]])
-
-      est = (a[[b]] - matrix(as.vector(coef_block), nrow = length(as.vector(coef_block)), ncol = nrow(X)))^2
-      estjack = sqrt(((nrow(Y) - 1) / nrow(Y)) * rowSums(est))
-
-      pval = 2 * pt(abs(coef_block / estjack), df = nrow(Y) - 1, lower.tail = FALSE)
-
-      UCI_coef = coef_block + qt(1 - (alpha / 2), df = nrow(Y) - 1) * estjack
-      LCI_coef = coef_block - qt(1 - (alpha / 2), df = nrow(Y) - 1) * estjack
-
-      Jack$pval[[b]] = matrix(pval, nrow = ncol(m$X[[b]]), ncol = ncol(Y))
-      Jack$UCI_coef[[b]] = matrix(UCI_coef, nrow = ncol(m$X[[b]]), ncol = ncol(Y))
-      Jack$LCI_coef[[b]] = matrix(LCI_coef, nrow = ncol(m$X[[b]]), ncol = ncol(Y))
 
     }
 
-    b_names = names(m$X)
+    if (m$input$model=='plsda') coef =lapply(coef, function(b) apply(b[,,1:m$ncomp, drop = FALSE], c(1,2), sum))
 
-    Jack = lapply(seq_along(b_names), function(b) {
-      list(
-        pval     = Jack$pval[[b]],
-        LCI_coef = Jack$LCI_coef[[b]],
-        UCI_coef = Jack$UCI_coef[[b]])
+    b_names = names(X)
+    Jack = lapply(seq_along(X), function(b) {
+      coef_b = as.matrix(coef[[b]], nrow = ncol(X[[b]]), ncol = kY)
+      p.jack(coef = coef_b, coef_cv = coef_cv[[b]], A = 1, alpha = alpha)
     })
-    names(Jack) = b_names
+    if (!is.null(b_names)) names(Jack) = b_names
 
+    tabs = do.call(rbind, lapply(b_names, function(b) {
+      m_coef = reshape2::melt(coef[[b]], varnames = c("variable", "response"), value.name = "coefficient")
+      data.frame(m_coef, pValJK = c(Jack[[b]]$pval), LCI_JK = c(Jack[[b]]$LCI_coef), UCI_JK = c(Jack[[b]]$UCI_coef), Block = b)
+    }))
+    Jack = lapply(split(tabs, tabs$response), function(df) {
+      out = df[, c("coefficient", "pValJK", "LCI_JK", "UCI_JK", "Block")]
+      rownames(out) = make.unique(as.character(df$variable))
+      out
+    })
   }
+
   return(Jack)
 }
 
