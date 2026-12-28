@@ -848,7 +848,6 @@ crossVal = function(iter, X, Y, ncomp, k = 5, scaling, blocks, scalingY, seed){
   #Q2
   Q2 = 1- (PRESS/SCT)
 
-
   return(list(R2=R2, Q2=Q2, PRESS=PRESS,RMSE = RMSE, coef_cv = coef_cv))
 
 }
