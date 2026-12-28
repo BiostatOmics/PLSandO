@@ -1,0 +1,346 @@
+---
+title: "Tutorial Principal Component Analysis (PCA) & Multilevel PCA"
+author: "Sonia Tarazona & Maider Aguerralde"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    embed-resources: true
+    fig-align: center
+execute:
+  warning: false
+  message: false
+---
+
+```{r setup}
+## To install PLSandO from GitHub (only the first time):
+# install.packages("devtools")
+# devtools::install_github("BiostatOmics/PLSandO")
+library(PLSandO)
+library(ggplot2)
+library(gridExtra)
+library(knitr)
+```
+
+# The data: air quality in Beijing
+
+In this tutorial we will analyse the air quality in Beijing during 2016. The data come from the *Beijing Multi-Site Air Quality* dataset (Zhang et al., 2017, [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/501/beijing+multi+site+air+quality)), which contains hourly measurements from 12 monitoring stations. We did first compute the **daily mean** of each variable for each station. These data are in the file `beijing_daily_2016.csv`, where each row is **one station on one day**.
+
+| Variable | Description | Units |
+|----------|-------------|-------|
+| PM2.5 | Fine particulate matter (diameter < 2.5 µm) | µg/m³ |
+| PM10 | Particulate matter (diameter < 10 µm) | µg/m³ |
+| SO2 | Sulphur dioxide (coal burning) | µg/m³ |
+| NO2 | Nitrogen dioxide (traffic) | µg/m³ |
+| CO | Carbon monoxide (incomplete combustion) | µg/m³ |
+| O3 | Ozone (formed by sunlight from other pollutants) | µg/m³ |
+| TEMP | Temperature | °C |
+| PRES | Atmospheric pressure | hPa |
+| DEWP | Dew point temperature (air humidity) | °C |
+| RAIN | Precipitation | mm per hour |
+| WSPM | Wind speed | m/s |
+
+The dataset also contains the station, the date, the month and the season of each observation. We will not include these variables in the PCA model, but we will use them to interpret the results.
+
+```{r read}
+beijing = read.csv("beijing_daily_2016.csv")
+rownames(beijing) = beijing$id
+beijing = beijing[, colnames(beijing) != "id"]
+```
+
+Our **objectives** are:
+
+1. To understand how pollutants and weather conditions are related, and which days and stations are more polluted (PCA).
+2. To detect unusual days and find out why they are unusual (T² and SPE).
+3. To separate the day-to-day variation from the differences between stations (multilevel PCA).
+
+
+# Data preparation and pre-processing
+
+## Selection of variables and missing value treatment
+
+We select the variables for the PCA model and apply the **Preparing()** function of *PLSandO*. This function removes the variables with very low variability (`CVfilter`) and the variables or observations with too many missing values (`excludeNA`, 20% by default).
+
+```{r prepare}
+vars = c("PM2.5", "PM10", "SO2", "NO2", "CO", "O3",
+         "TEMP", "PRES", "DEWP", "RAIN", "WSPM")
+air = Preparing(beijing[, vars], CVfilter = 0.01, excludeNA = 0.2)
+air$removed$Variables
+head(air$removed$Observations)
+air = air$x
+```
+
+No variable has been removed, but `r nrow(beijing) - nrow(air)` observations have been removed because more than 20% of their values were missing. On these days, all the pollutant sensors of the station were off (6 of the 11 variables are missing). With so little information, these observations cannot be placed reliably in the model.
+
+We keep the auxiliary information (station, date, month, season) of the remaining observations in the same order as `air`:
+
+```{r info}
+info = beijing[rownames(air), c("station", "date", "month", "season")]
+```
+
+
+## Transformation of skewed variables
+
+PCA is based on variances and correlations, so it is sensitive to very skewed variables and extreme values. Let us look at the distribution of the variables:
+
+```{r boxplots, fig.width=9, fig.height=4}
+par(mfrow = c(1, 2))
+boxplot(air[, 1:6], las = 2, main = "Pollutants (µg/m³)")
+boxplot(scale(air), las = 2, main = "All variables (autoscaled)")
+```
+
+The pollutants are clearly right-skewed: most days have moderate values, but a few days have extremely high concentrations. The same happens with RAIN, which is 0 on most days. We will apply a **logarithmic transformation** to these variables. For RAIN we use log(RAIN + 1) because it contains zeros.
+
+```{r log}
+pollutants = c("PM2.5", "PM10", "SO2", "NO2", "CO", "O3")
+for (v in pollutants) {
+  air[, v] = log(air[, v])
+}
+air$RAIN = log(air$RAIN + 1)
+```
+
+
+
+# PCA model and number of components
+
+We fit the PCA model with the NIPALS algorithm. We centre and scale the variables to unit variance. With `ncomp = NULL` we extract the maximum number of components, so we can then decide how many to keep.
+
+```{r pcaFull}
+mypca = pca(air, ncomp = NULL, algo = "nipals", scaling = "standard")
+```
+
+```{r scree, fig.width=5, fig.height=4}
+pcaPlot(mypca, type = "scree")
+kable(mypca$explVar[1:6, ], digits = 2)
+```
+
+We keep **A = 4** components. 
+
+```{r pca4}
+K = 4
+mypca = pca(air, ncomp = K, algo = "nipals", scaling = "standard")
+```
+
+
+
+# Model validation: outlier detection
+
+Before interpreting the model, we check whether there are anomalous observations. Remember that:
+
+* **SPE** (squared prediction error, also called RSS, residual sum of squares) detects **moderate** outliers: observations that are far from the model plane, that is, observations that **do not follow the correlation structure** of the rest of the data.
+* **Hotelling's T²** detects **severe** outliers: observations that are far from the centre of the model, inside the model plane (**extreme** observations, which can drive the model).
+
+We compute both statistics with a 99% confidence limit and plot them together:
+
+```{r outliers, fig.width=9, fig.height=4}
+out99 = pcaOutliers(mypca, method = "both", conf = 0.99)
+length(out99$ModerateOutliers)
+length(out99$SevereOutliers)
+```
+
+The observations are ordered by station and, within each station, by date. Remember that, by chance, about 1% (`r round(0.01 * nrow(air))`) of the observations would exceed the 99% limit. So, instead of looking at all the flagged observations, we look at those with the **largest** values. It is always advisable to start with the moderate outliers.
+
+
+## Moderate outliers (SPE)
+
+```{r SPEtop}
+topSPE = sort(out99$RSS, decreasing = TRUE)[1:10]
+round(topSPE, 1)
+```
+
+The three observations with the highest SPE are from the Shunyi station. Let us look at the contribution plots of two of them:
+
+```{r SPEerrors, fig.width=9, fig.height=4}
+par(mfrow = c(1, 2))
+contribSPE = outlierContrib(mypca, outliers = out99,
+                            specificObs = c("Shunyi_2016-04-10", "Shunyi_2016-10-01"))
+```
+
+CO and O3 have large negative contributions: their values are much lower than the model expects. Let us compare the original values of the Shunyi station on these days with those of the days before and after:
+
+```{r shunyi}
+shunyi = beijing$station == "Shunyi" &
+  (beijing$date %in% c("2016-04-07", "2016-04-08", "2016-04-09", "2016-04-10",
+                       "2016-04-11", "2016-04-12", "2016-09-30", "2016-10-01",
+                       "2016-10-02"))
+beijing[shunyi, c("PM2.5", "SO2", "NO2", "CO", "O3")]
+```
+
+On 9 and 10 April and on 1 October, O3 is at or very close to the smallest value recorded by the analysers (2 µg/m³), and CO is far below the values of the days before and after (on 10 April it is 100 µg/m³, the minimum of the whole dataset). In addition, NO2 or SO2 is missing on these days. This is not a real event: it is a **failure of the gas analysers** of the Shunyi station. We replace the values of the four gases (SO2, NO2, CO, O3) of these three observations by NA and fit the model again. The NIPALS algorithm will use the rest of their values (particles and weather).
+
+```{r fixErrors}
+wrong = c("Shunyi_2016-04-09", "Shunyi_2016-04-10", "Shunyi_2016-10-01")
+air[wrong, c("SO2", "NO2", "CO", "O3")] = NA
+mypca = pca(air, ncomp = K, algo = "nipals", scaling = "standard")
+```
+
+```{r outliers2, fig.width=9, fig.height=4}
+out99 = pcaOutliers(mypca, method = "both", conf = 0.99)
+topSPE = sort(out99$RSS, decreasing = TRUE)[1:10]
+round(topSPE, 1)
+```
+
+The Shunyi errors are no longer among the top observations. Now we look at the contribution plots of the two observations with the highest SPE:
+
+```{r SPEcontrib, fig.width=9, fig.height=4}
+selected = c("Dingling_2016-03-05", "Huairou_2016-02-08")
+par(mfrow = c(1, 2))
+contribSPE = outlierContrib(mypca, outliers = out99, specificObs = selected)
+beijing[selected, c("PM2.5", "PM10", "NO2", "O3", "PRES", "WSPM")]
+```
+
+These days do not follow the usual relationships between the variables:
+
+* **5 March 2016** (Dingling): PM10 is very high, but PM2.5 and NO2 are not. Normally the particles go together with the gases produced by traffic and heating. A high PM10 with a moderate PM2.5 indicates coarse particles: this was a **dust storm**, and PM10 was around 300 µg/m³ at all the stations. Dingling, a rural station, stands out because its NO2 was also extremely low.
+* **8 February 2016** (Huairou): this was the **Chinese New Year**, with fireworks all over the city. The particles are high, but O3 and NO2 are extremely low. The main contribution is O3, which takes its minimum possible value (2 µg/m³).
+
+
+## Severe outliers (Hotelling's T²)
+
+```{r T2top}
+topT2 = sort(out99$T2, decreasing = TRUE)[1:15]
+round(topT2, 1)
+```
+
+All the stations appear on the same day: **20 July 2016**. Let us see which variables are responsible, with the T² contribution plot of the observation with the highest T²:
+
+```{r T2contrib, fig.width=5, fig.height=4}
+contribT2 = outlierContrib(mypca, outliers = out99,
+                           specificObs = names(topT2)[1])
+beijing[names(topT2)[1:3], c("RAIN", "TEMP", "PM2.5", "WSPM")]
+```
+
+The contribution of RAIN is by far the largest. On 20 July 2016 Beijing had one of the heaviest rainstorms of recent years. This is a **real event**, not a measurement error, so we will keep it. Most of the other observations with a high T² are also rainy days in summer and autumn.
+
+**Conclusion:** the observations of the Shunyi station on 9 and 10 April and 1 October were **measurement errors**, so we replaced the wrong values by NA. The other anomalous observations correspond to real and interesting events (heavy rain, dust storm, fireworks, cold wave), so we keep them in the model.
+
+
+# Interpretation of the PCA model
+
+## Score plots and correlation plots
+
+To interpret the components, instead of the loading plot we will use the **correlation plot**. It represents the correlation between each variable and each PC (for autoscaled data, the correlation loadings $p \cdot \sqrt{\lambda}$). Its advantages are:
+
+* All the values are between −1 and 1, so the variables lie inside a circle of radius 1, whatever the number of components or the variance of each PC.
+* The length of an arrow shows how well the variable is represented by the two PCs: arrows close to the circle are well represented, and short arrows are poorly represented and should not be interpreted in that plot.
+* The angle between two well represented arrows approximates the correlation between the variables: close together means positively correlated, opposite means negatively correlated, and at 90° means unrelated.
+
+We colour the observations of the score plot by season, to help the interpretation:
+
+```{r scores12, fig.width=10, fig.height=4.5}
+season = factor(info$season, levels = c("winter", "spring", "summer", "autumn"))
+p1 = pcaPlot(mypca, type = "scores", comp = 1:2,
+             colBy = data.frame("season" = season), labels = FALSE,
+             ellipses = FALSE)
+p2 = pcaPlot(mypca, type = "corr", comp = 1:2, colBy = "contrib",
+             labels = TRUE, repel = TRUE, col = "hot")
+grid.arrange(p1, p2, nrow = 1)
+```
+
+* **PC1** (`r round(mypca$explVar[1, "percVar"], 1)`% of the variance) is a **pollution** component. All the primary pollutants (PM2.5, PM10, SO2, NO2, CO) have high positive loadings, while O3 and wind speed have negative loadings. On windy days the pollutants are dispersed, so days with high scores on PC1 are polluted days with little wind.
+* **PC2** (`r round(mypca$explVar[2, "percVar"], 1)`% of the variance) is a **season** component: temperature and dew point (humidity) are positive, and pressure is negative. In the score plot, summer days are at the top and winter days at the bottom.
+
+O3 behaves differently from the other pollutants: it is formed by sunlight, so it is higher in summer (positive loading on PC2) and lower on polluted winter days.
+
+Now we plot PC3 and PC4 together:
+
+```{r scores34, fig.width=10, fig.height=4.5}
+p3 = pcaPlot(mypca, type = "scores", comp = 3:4,
+             colBy = data.frame("season" = season), labels = FALSE,
+             ellipses = FALSE)
+p4 = pcaPlot(mypca, type = "corr", comp = 3:4, colBy = "contrib",
+             labels = TRUE, repel = TRUE, col = "hot")
+grid.arrange(p3, p4, nrow = 1)
+```
+
+* **PC3** (`r round(mypca$explVar[3, "percVar"], 1)`% of the variance) is mainly explained by **RAIN**. This explains why the rainy days had the highest T² values.
+* **PC4** (`r round(mypca$explVar[4, "percVar"], 1)`% of the variance) is mainly related to **wind speed** and **rain**. The points far from the main cloud are a few rainy days of summer and autumn (the rainstorm of 20 July is at the top left) and some very windy winter days, such as the cold wave of 24 January. Most of the days form a compact cloud in which the seasons overlap, without any clear pattern. So PC4 gives little additional information: it mainly describes these exceptional weather events.
+
+
+
+# Missing values: NIPALS imputation
+
+The NIPALS algorithm has fitted the PCA model without deleting any observation. Once the model is fitted, we can also use it to **estimate the missing values**: $\hat{x}_{ij} = \sum_a t_{ia} p_{ja}$. The function **imputeNipals()** returns the data in the original units (here, the log-transformed data) with the missing values filled in:
+
+```{r impute}
+airImp = as.data.frame(imputeNipals(mypca))
+sum(is.na(air))
+sum(is.na(airImp))
+```
+
+
+
+# Multilevel PCA
+
+## Why a multilevel model?
+
+Our data have a **repeated measures** structure: on each day, the 12 stations are measured at the same time (except the few observations that we removed). Most of the variation in the data comes from the **day**: the weather (wind, rain, temperature) affects all the stations of the city at the same time. This day-to-day variation dominates the PCA model and hides the differences between stations.
+
+Multilevel PCA takes the **day** as the "subject" and splits the data matrix into three parts:
+
+$$X = X_m + X_b + X_w$$
+
+1. **Offset** ($X_m$): every row contains the overall mean of each variable. Subtracting it, we obtain the centred data $X - X_m$.
+2. **Between-day** part ($X_b$): for each day, we compute the mean of the centred data of the stations measured that day. Each row of $X_b$ is the mean of its day, so all the stations of the same day have the same row in $X_b$. It describes how the whole city changes from one day to another.
+3. **Within-day** part ($X_w$): the deviation of each station from the mean of its day, $X_w = (X - X_m) - X_b$. Each day, the rows of $X_w$ add up to 0. It describes the differences between stations on the same day.
+
+Then, a PCA model is fitted to $X_b$ and another one to $X_w$.
+
+```{r multilevel}
+day = info$date
+names(day) = rownames(airImp)
+mymulti = multilevel(airImp, design = day, ncomp = K, scaling = "standard")
+```
+
+How much of the variability is due to each part? We compute it with the autoscaled data:
+
+```{r variability}
+Z = scale(airImp)
+Zb = apply(Z, 2, function(z) ave(z, day))   # mean of each day
+Zw = Z - Zb                                 # deviation from the day mean
+round(100 * sum(Zb^2) / sum(Z^2), 1)        # % between days
+round(100 * sum(Zw^2) / sum(Z^2), 1)        # % within days (between stations)
+```
+
+Only about `r round(100 * sum(Zw^2) / sum(Z^2), 1)`% of the variability is due to the differences between stations on the same day. That is why a standard PCA cannot show them.
+
+
+## Within-day PCA: differences between stations
+
+The `$Within` and `$Between` elements of the multilevel object are PCA models, so we can use all the PCA functions with them. We focus on the within-day model, colouring the observations by station:
+
+```{r within, fig.width=10, fig.height=5}
+station = data.frame("station" = info$station)
+w1 = pcaPlot(mymulti$Within, type = "scores", comp = 1:2,
+             colBy = station, labels = FALSE, ellipses = FALSE)
+w2 = pcaPlot(mymulti$Within, type = "corr", comp = 1:2, colBy = "contrib",
+             labels = TRUE, repel = TRUE, col = "hot")
+grid.arrange(w1, w2, nrow = 1)
+```
+
+The station means of the within-day scores make the plot easier to read:
+
+```{r withinMeans}
+wscores = as.data.frame(mymulti$Within$scores[, 1:2])
+wmeans = aggregate(wscores, by = list(station = info$station), FUN = mean)
+wmeans[, 2:3] = round(wmeans[, 2:3], 2)
+wmeans
+```
+
+Now the stations are separated on PC1 of the within-day model. **Dingling**, **Huairou** and **Changping** are at one end of PC1, far from the urban stations: they are in the suburbs, in the north of Beijing, far from the city centre. In the correlation plot, the pollutants and the pressure point to the opposite side of PC1. So, compared with the urban stations on the same day, these stations have lower concentrations of particles, NO2 and CO (less traffic and heating), a lower pressure (they are at a higher altitude) and more O3 and wind.
+
+Let us compare how much of the variance of PC1 is explained by the station in the standard PCA and in the within-day PCA:
+
+```{r stationR2}
+summary(lm(mypca$scores[, 1] ~ info$station))$r.squared
+summary(lm(mymulti$Within$scores[, 1] ~ info$station))$r.squared
+```
+
+
+
+# References
+
+* Zhang, S., Guo, B., Dong, A., He, J., Xu, Z., & Chen, S. X. (2017). Cautionary tales on air-quality improvement in Beijing. *Proceedings of the Royal Society A*, 473(2205), 20170457.
+* Beijing Multi-Site Air Quality dataset. UCI Machine Learning Repository. <https://archive.ics.uci.edu/dataset/501/beijing+multi+site+air+quality>

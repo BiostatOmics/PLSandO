@@ -557,7 +557,7 @@ To demonstrate the functionality of the `multilevel()` function, we will use a r
 
 ## Running multilevel PCA
 
-```{r,warning=FALSE,echo=FALSE}
+```{r,warning=FALSE,message=FALSE}
 # Loading mixOmics data and preparing the data as needed for PLSandO
 library(mixOmics)
 data(vac18)

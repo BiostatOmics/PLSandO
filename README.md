@@ -47,3 +47,5 @@ For more in-depth information, we provide extended tutorials for each specific m
 
 * PLS-DA: Detailed PLS-DA model usage with PLSandO can be found [here](https://github.com/BiostatOmics/PLSandO/blob/master/vignettes/Tutorial_PLSDA_PLSandO.html).
 
+* Multilevel PCA: Detailed multilevel PCA model usage with PLSandO can be found [here](https://github.com/BiostatOmics/PLSandO/blob/master/vignettes/Tutorial_multilevelPCA_PLSandO.html).
+
