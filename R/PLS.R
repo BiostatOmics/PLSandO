@@ -415,8 +415,8 @@ pls = function(x, y,
     }),b_names)
 
     desSummary = setNames(lapply(b_names, function(y){
-      des = data.frame(c("Samples","Variables","Excluded Near-Zero Variables","Missing Values"),
-                       c(nrow(x[[y]]),ncol(x[[y]]),length(which(P[[y]]$removed$Variables$Problem == 'Low CV')),
+      des = data.frame(c("Samples","Variables","Excluded High NA Observations","Excluded High NA Variables","Excluded Near-Zero Variables","Missing Values"),
+                       c(nrow(x[[y]]),ncol(x[[y]]),nrow(P[[y]]$removed$Observations),length(grep('NAs',P[[y]]$removed$Variables$Problem)),length(which(P[[y]]$removed$Variables$Problem == 'Low CV')),
                          paste0(length(which(is.na(x[[y]]))), " (",round((length(which(is.na(x[[y]]))) / (nrow(x[[y]]) * ncol(x[[y]]))) * 100, 2), "%)")), stringsAsFactors = FALSE)
       colnames(des) = NULL
       return(des)
@@ -463,8 +463,8 @@ pls = function(x, y,
         x = P$x
       }
 
-      desSummary = data.frame(c("Samples","Variables","Excluded Near-Zero Variables","Missing Values"),
-                              c(nrow(x),ncol(x),length(which(P$removed$Variables$Problem == 'Low CV')),
+      desSummary = data.frame(c("Samples","Variables","Excluded High NA Observations","Excluded High NA Variables","Excluded Near-Zero Variables","Missing Values"),
+                              c(nrow(x),ncol(x),nrow(P$removed$Observations),length(grep('NAs',P$removed$Variables$Problem)),length(which(P$removed$Variables$Problem == 'Low CV')),
                                 paste0(length(which(is.na(x))), " (",round((length(which(is.na(x))) / (nrow(x) * ncol(x))) * 100, 2), "%)")), stringsAsFactors = FALSE)
       colnames(desSummary) = NULL
 
@@ -481,8 +481,8 @@ pls = function(x, y,
       x = setNames(lapply(b_names, function(y) P[[y]]$x), b_names)
 
       desSummary = setNames(lapply(b_names, function(y){
-        des = data.frame(c("Samples","Variables","Excluded Near-Zero Variables","Missing Values"),
-                         c(nrow(x[[y]]),ncol(x[[y]]),length(which(P[[y]]$removed$Variables$Problem == 'Low CV')),
+        des = data.frame(c("Samples","Variables","Excluded High NA Observations","Excluded High NA Variables","Excluded Near-Zero Variables","Missing Values"),
+                         c(nrow(x[[y]]),ncol(x[[y]]),nrow(P[[y]]$removed$Observations),length(grep('NAs',P[[y]]$removed$Variables$Problem)),length(which(P[[y]]$removed$Variables$Problem == 'Low CV')),
                            paste0(length(which(is.na(x[[y]]))), " (",round((length(which(is.na(x[[y]]))) / (nrow(x[[y]]) * ncol(x[[y]]))) * 100, 2), "%)")), stringsAsFactors = FALSE)
         colnames(des) = NULL
         return(des)

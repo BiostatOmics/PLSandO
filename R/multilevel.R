@@ -48,6 +48,11 @@ multilevel = function(x, y = NULL, design =NULL,
     x = P$x
   }
 
+  desSummary = data.frame(c("Samples","Variables","Excluded High NA Observations","Excluded High NA Variables","Excluded Near-Zero Variables","Missing Values"),
+                          c(nrow(x),ncol(x),nrow(P$removed$Observations),length(grep('NAs',P$removed$Variables$Problem)),length(which(P$removed$Variables$Problem == 'Low CV')),
+                            paste0(length(which(is.na(x))), " (",round((length(which(is.na(x))) / (nrow(x) * ncol(x))) * 100, 2), "%)")), stringsAsFactors = FALSE)
+  colnames(desSummary) = NULL
+
   X = x
 
   if (scaling != 'none') {
@@ -81,7 +86,7 @@ multilevel = function(x, y = NULL, design =NULL,
     pca_xw = pca(Xw, ncomp = ncomp, algo ="nipals", scaling = scaling)
     pca_xb = pca(Xb, ncomp = ncomp, algo ="nipals", scaling = scaling)
 
-    return(list('Within' = pca_xw, 'Between' = pca_xb, 'Xm' = Xm,'Xw'= Xw,'Xb' = Xb, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'design' = design, 'model' = 'multi')))
+    return(list('Within' = pca_xw, 'Between' = pca_xb, 'Xm' = Xm,'Xw'= Xw,'Xb' = Xb,"PreproSummary" = desSummary, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'design' = design, 'model' = 'multi')))
   } else if (method=='pls'){
     Y = y
 
@@ -104,12 +109,12 @@ multilevel = function(x, y = NULL, design =NULL,
 
     mypls = pls(Xw, Y, ncomp = ncomp, scaling = scaling, scalingY = scalingY, cvFolds = cvFolds, rep = rep, perm = perm, train = train, alpha = alpha, parallel = parallel)
 
-    return(list('model' = mypls, 'Xm' = Xm, 'Xw' = Xw, 'Xb' = Xb, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'scalingY'= scalingY, 'design' = design, 'model' = 'multi')))
+    return(list('model' = mypls, 'Xm' = Xm, 'Xw' = Xw, 'Xb' = Xb, "PreproSummary" = desSummary,'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'scalingY'= scalingY, 'design' = design, 'model' = 'multi')))
   } else{
 
     mypls = plsda(Xw, Y, ncomp = ncomp, scaling = scaling, scalingY = scalingY, cvFolds = cvFolds, rep = rep, perm = perm, train = train, alpha = alpha, parallel = parallel)
 
-    return(list('model' = mypls, 'Xm' = Xm, 'Xw' = Xw, 'Xb' = Xb, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'scalingY'= scalingY, 'design' = design, 'model' = 'multi')))
+    return(list('model' = mypls, 'Xm' = Xm, 'Xw' = Xw, 'Xb' = Xb,"PreproSummary" = desSummary, 'input' = list('method' = method,'algo' = algo, 'scaling' = scaling, 'scalingY'= scalingY, 'design' = design, 'model' = 'multi')))
   }
 }
 
