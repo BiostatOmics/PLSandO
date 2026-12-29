@@ -1837,11 +1837,14 @@ plsVarSel = function(x,
           else geom_col(fill = "skyblue", width = 0.6)} +
         geom_errorbar(aes(ymin = LCI_JK, ymax = UCI_JK), width = 0.2, color = "gray40") +  # Error bars
         geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
-        geom_text(
-          data = coefficients_summary[coefficients_summary$Significant == TRUE, ],
-          aes(x = Variable, y = UCI_JK + 0.05, label = "*"),  # Asterisk above bar
-          size = 6, color = "black"
-        ) +
+        {off = 0.05 * max(abs(coefficients_summary$Coefficient), na.rm = TRUE);
+        geom_text(data = subset(coefficients_summary, Significant),
+                  aes(x = Variable,
+                      y = ifelse(Coefficient < 0, LCI_JK - off, UCI_JK + off),
+                      vjust = ifelse(Coefficient < 0, 1.2, -0.2),
+                      label = "*"), size = 6, color = "black")} +
+        {yr = range(c(0, coefficients_summary$Coefficient, coefficients_summary$LCI_JK, coefficients_summary$UCI_JK), na.rm = TRUE);
+        coord_cartesian(ylim = yr + c(-1, 1) * 0.1 * diff(yr))}+
         labs( x=NULL,
           y = "Coefficients",
           title = "Coefficients with Jack-Knifed Confidence Intervals"
@@ -1920,11 +1923,14 @@ plsVarSel = function(x,
             else geom_col(fill = "skyblue", width = 0.6)} +
           geom_errorbar(aes(ymin = LCI_JK, ymax = UCI_JK), width = 0.2, color = "gray40") +  # Error bars
           geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
-          geom_text(
-            data = coefficients_summary[coefficients_summary$Significant == TRUE, ],
-            aes(x = Variable, y = UCI_JK + 0.05, label = "*"),  # Asterisk above bar
-            size = 6, color = "black"
-          ) +
+          {off = 0.05 * max(abs(coefficients_summary$Coefficient), na.rm = TRUE);
+          geom_text(data = subset(coefficients_summary, Significant),
+                    aes(x = Variable,
+                        y = ifelse(Coefficient < 0, LCI_JK - off, UCI_JK + off),
+                        vjust = ifelse(Coefficient < 0, 1.2, -0.2),
+                        label = "*"), size = 6, color = "black")} +
+          {yr = range(c(0, coefficients_summary$Coefficient, coefficients_summary$LCI_JK, coefficients_summary$UCI_JK), na.rm = TRUE);
+          coord_cartesian(ylim = yr + c(-1, 1) * 0.1 * diff(yr))}+
           labs(x=NULL,
             y = "Coefficients",
             subtitle = paste("Response variable: ", names(x$coefficients_summary)[i])
@@ -1978,22 +1984,29 @@ plsVarSel = function(x,
                                           "pValPerm" = as.vector(rPerm$pval),
                                           "LCI_Perm" = rPerm$LCI_coef,
                                           "UCI_Perm" = rPerm$UCI_coef)
+
+        names(coefficients_summary) = c("Coefficient", "pValPerm","LCI_Perm","UCI_Perm")
+        vars = rPerm$pval
+        rownames(vars) = rownames(x$coefficients)
+        vars = vars[order(vars), ,drop=FALSE]
+        coefficients_summary = coefficients_summary[rownames(vars),,drop=FALSE]
+        vars = vars[vars<threshold,,drop=FALSE]
+        coefficients_summary = coefficients_summary[1:ceiling(nrow(coefficients_summary) * selVars),,drop=FALSE]
       } else{
         coefficients_summary = data.frame("Coefficient" = x$coefficients_summary[,'coefficient',drop=FALSE],
                                           "pValPerm" = as.vector(rPerm$pval),
                                           "LCI_Perm" = rPerm$LCI_coef,
                                           "UCI_Perm" = rPerm$UCI_coef,
                                           "Block" = x$coefficients_summary[,'Block',drop=FALSE])
+        coefficients_summary = do.call(rbind, block_tables)
+        names(coefficients_summary) = c("Coefficient", "pValPerm","LCI_Perm","UCI_Perm","Block")
+
+        vars = coefficients_summary[,'pValJK',drop=FALSE]
+        vars = vars[order(vars$pValJK), ,drop=FALSE]
+        coefficients_summary = coefficients_summary[rownames(vars),,drop=FALSE]
+        vars = vars[vars$pValJK<threshold,,drop=FALSE]
+        coefficients_summary = coefficients_summary[1:ceiling(nrow(coefficients_summary) * selVars),,drop=FALSE]
       }
-
-      names(coefficients_summary)[1] = "Coefficient"
-
-      vars = coefficients_summary[,'pValPerm',drop=FALSE]
-      rownames(vars) = rownames(coefficients_summary)
-      vars = vars[order(vars$pValPerm), ,drop=FALSE]
-      coefficients_summary = coefficients_summary[rownames(vars),,drop=FALSE]
-      vars = vars[vars<threshold,,drop=FALSE]
-      coefficients_summary = coefficients_summary[1:ceiling(nrow(coefficients_summary) * selVars),,drop=FALSE]
 
       coefficients_summary$Variable = rownames(coefficients_summary)
       coefficients_summary$Significant = coefficients_summary$pValPerm < threshold
@@ -2007,11 +2020,14 @@ plsVarSel = function(x,
           else geom_col(fill = "skyblue", width = 0.6)} +
         geom_errorbar(aes(ymin = LCI_Perm, ymax = UCI_Perm), width = 0.2, color = "gray40") +  # Error bars
         geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
-        geom_text(
-          data = coefficients_summary[coefficients_summary$Significant == TRUE, ],
-          aes(x = Variable, y = UCI_Perm + 0.05, label = "*"),  # Asterisk above bar
-          size = 6, color = "black"
-        ) +
+        {off = 0.05 * max(abs(coefficients_summary$Coefficient), na.rm = TRUE);
+        geom_text(data = subset(coefficients_summary, Significant),
+                  aes(x = Variable,
+                      y = ifelse(Coefficient < 0, LCI_Perm - off, UCI_Perm + off),
+                      vjust = ifelse(Coefficient < 0, 1.2, -0.2),
+                      label = "*"), size = 6, color = "black")} +
+        {yr = range(c(0, coefficients_summary$Coefficient, coefficients_summary$LCI_Perm, coefficients_summary$UCI_Perm), na.rm = TRUE);
+        coord_cartesian(ylim = yr + c(-1, 1) * 0.1 * diff(yr))}+
         labs(
           x = NULL,
           y = "Coefficients",
@@ -2091,11 +2107,14 @@ plsVarSel = function(x,
             else geom_col(fill = "skyblue", width = 0.6)} +
           geom_errorbar(aes(ymin = LCI_Perm, ymax = UCI_Perm), width = 0.2, color = "gray40") +  # Error bars
           geom_hline(yintercept = 0, linetype = "dashed", color = "gray40") +
-          geom_text(
-            data = coefficients_summary[coefficients_summary$Significant == TRUE, ],
-            aes(x = Variable, y = UCI_Perm + 0.05, label = "*"),  # Asterisk above bar
-            size = 6, color = "black"
-          ) +
+          {off = 0.05 * max(abs(coefficients_summary$Coefficient), na.rm = TRUE);
+          geom_text(data = subset(coefficients_summary, Significant),
+                    aes(x = Variable,
+                        y = ifelse(Coefficient < 0, LCI_Perm - off, UCI_Perm + off),
+                        vjust = ifelse(Coefficient < 0, 1.2, -0.2),
+                        label = "*"), size = 6, color = "black")} +
+          {yr = range(c(0, coefficients_summary$Coefficient, coefficients_summary$LCI_Perm, coefficients_summary$UCI_Perm), na.rm = TRUE);
+          coord_cartesian(ylim = yr + c(-1, 1) * 0.1 * diff(yr))}+
           labs(
             x = NULL,
             y = "Coefficients",

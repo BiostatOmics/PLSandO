@@ -5066,9 +5066,9 @@ R2varcomp = function(x, col, selVars = NULL) {
     geom_col() +
     scale_fill_manual(values = custom_colors) +
     theme_minimal() +
-    labs(title = "Explained R² per Variable in Comp",
+    labs(title = "Explained R2 per Variable in Comp",
          x = "Variable",
-         y = "Explained R²X",
+         y = "Explained R2X",
          fill = "Comp") +
     theme(axis.text.x = element_text(angle = 45, hjust = 1),
           legend.position = "right")
@@ -5131,9 +5131,9 @@ R2varcompY = function(x, col, selVars = NULL) {
     geom_col() +
     scale_fill_manual(values = custom_colors) +
     theme_minimal() +
-    labs(title = "Explained R² per Variable in Comp",
+    labs(title = "Explained R2 per Variable in Comp",
          x = "Variable",
-         y = "Explained R²Y",
+         y = "Explained R2Y",
          fill = "Comp") +
     theme(axis.text.x = element_text(angle = 45, hjust = 1),
           legend.position = "right")
@@ -5201,9 +5201,9 @@ R2varcompmb = function(x, col, selVars = NULL) {
       geom_col() +
       scale_fill_manual(values = custom_colors) +
       theme_minimal() +
-      labs(title = paste0("Explained R²X per Variable in Comp for ",b_names[i], " block" ),
+      labs(title = paste0("Explained R2X per Variable in Comp for ",b_names[i], " block" ),
            x = "Variable",
-           y = "Explained R²",
+           y = "Explained R2",
            fill = "Comp") +
       theme(axis.text.x = element_text(angle = 45, hjust = 1),
             legend.position = "right")
